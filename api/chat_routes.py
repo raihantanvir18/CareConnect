@@ -30,6 +30,67 @@ logger = logging.getLogger("hospital_chatbot.api.chat_routes")
 router = APIRouter(tags=["chat"])
 
 
+def _is_simple_greeting(message: str) -> bool:
+    """Return True only when the message is essentially a greeting.
+
+    This avoids hijacking real questions like: "hi, is Dr X available Friday?".
+    """
+
+    text = (message or "").strip().lower()
+    if not text:
+        return False
+
+    # Remove common punctuation so we can match short greetings.
+    text = re.sub(r"[\s,.;:!?\-_/\\]+", " ", text).strip()
+
+    greetings = {
+        "hi",
+        "hello",
+        "hey",
+        "good morning",
+        "good afternoon",
+        "good evening",
+        "assalamu alaikum",
+        "as-salamu alaykum",
+        "salam",
+        "slm",
+        "hola",
+        "হাই",
+        "হ্যালো",
+        "সালাম",
+        "আসসালামু আলাইকুম",
+    }
+
+    if text in greetings:
+        return True
+
+    # Allow very short variants like "hi there" / "hello sir".
+    tokens = [t for t in text.split() if t]
+    if len(tokens) <= 3:
+        allowed = {
+            "hi",
+            "hello",
+            "hey",
+            "there",
+            "sir",
+            "madam",
+            "bro",
+            "bhai",
+            "apu",
+            "assalamu",
+            "alaikum",
+            "salam",
+            "হাই",
+            "হ্যালো",
+            "সালাম",
+            "আসসালামু",
+            "আলাইকুম",
+        }
+        return all(t in allowed for t in tokens)
+
+    return False
+
+
 class ChatRequest(BaseModel):
     message: str = Field(..., description="User input")
     context: Optional[Dict[str, Any]] = Field(
@@ -153,6 +214,18 @@ def chat(
     store: DoctorStore = Depends(get_store),
 ) -> ChatResponse:
     message = (payload.message or "").strip()
+
+    if _is_simple_greeting(message):
+        return ChatResponse(
+            type="hospital_info",
+            answer=(
+                "Hello! I can help you with:\n"
+                "- Finding doctors (by name, branch, department, or schedule day)\n"
+                "- Hospital information (services, branches, policies, FAQs)\n\n"
+                "Try: ‘Do you know Dr. Md. Adnan Islam?’ or ‘Cardiology doctors in Dhanmondi on Monday’."
+            ),
+            data=None,
+        )
 
     emergency_msg = check_emergency(message)
     if emergency_msg:

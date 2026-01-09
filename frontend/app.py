@@ -112,11 +112,71 @@ def render_message(msg: Dict[str, Any]) -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="Hospital Chatbot", page_icon="💬", layout="centered")
+    st.set_page_config(page_title="CareConnect", page_icon="💬", layout="centered")
     init_state()
 
-    st.title("Hospital Chatbot")
-    st.caption("Frontend (Streamlit) for FastAPI POST /chat. No API keys stored here.")
+    st.markdown(
+        """
+        <style>
+        /* Typography: use a clean, modern system font stack */
+        html, body, [data-testid="stAppViewContainer"], [data-testid="stSidebar"] {
+            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, "Noto Sans", "Liberation Sans", sans-serif;
+        }
+
+        h1, h2, h3 {
+            letter-spacing: -0.02em;
+        }
+
+        h1 {
+            font-weight: 750;
+            margin-bottom: 0.25rem;
+            text-align: center;
+        }
+
+        .cc-subtitle {
+            text-align: center;
+            margin-top: -0.25rem;
+            margin-bottom: 1.25rem;
+            color: rgba(229, 231, 235, 0.85);
+            font-size: 0.95rem;
+        }
+
+        /* Slightly nicer spacing + readable chat container */
+        .block-container {
+            padding-top: 2rem;
+            padding-bottom: 2.5rem;
+            max-width: 860px;
+        }
+
+        /* Chat bubbles */
+        [data-testid="stChatMessage"] {
+            border-radius: 14px;
+            padding: 0.25rem 0.25rem;
+        }
+        [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p {
+            line-height: 1.5;
+        }
+
+        /* Make tables feel like cards */
+        [data-testid="stDataFrame"] {
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        /* Slightly round buttons/inputs */
+        div.stButton > button, div.stTextInput > div > div > input {
+            border-radius: 10px;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.title("CareConnect")
+    st.markdown(
+        '<div class="cc-subtitle">Chat assistant for doctor search and hospital information.</div>',
+        unsafe_allow_html=True,
+    )
 
     # Render chat history
     for m in st.session_state.messages:

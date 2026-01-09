@@ -1,0 +1,7 @@
+[theme]
+# A slightly richer, modern look (no custom fonts required).
+primaryColor = "#4F46E5"               # indigo
+backgroundColor = "#0B1220"            # deep navy
+secondaryBackgroundColor = "#111A2E"   # card background
+textColor = "#E5E7EB"                  # light gray
+font = "sans serif"
