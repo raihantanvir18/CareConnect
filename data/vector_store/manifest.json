@@ -1,0 +1,19 @@
+{
+  "created_at_utc": "2026-01-07T16:17:31.004319+00:00",
+  "docs_dir": "data/hospital_docs",
+  "out_dir": "data/vector_store",
+  "chunk_tokens": 400,
+  "overlap_tokens": 60,
+  "embeddings": "local:sentence-transformers/all-MiniLM-L6-v2",
+  "embedding_dim": 384,
+  "index": {
+    "type": "IndexFlatIP",
+    "metric": "cosine_via_normalized_ip"
+  },
+  "chunks": {
+    "count": 3
+  },
+  "files": {
+    "count": 3
+  }
+}
