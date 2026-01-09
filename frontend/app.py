@@ -28,6 +28,10 @@ def build_doctor_table_rows(doctors: List[Dict[str, Any]]) -> List[Dict[str, Any
         if not isinstance(doc, dict):
             continue
         row = {k: doc.get(k) for k in preferred_keys if k in doc}
+
+        # Make schedule days readable in a table.
+        if isinstance(row.get("schedule_days"), list):
+            row["schedule_days"] = ", ".join(str(x) for x in row["schedule_days"] if x)
         # Fallback for older backend payloads that only include nested branches/departments.
         if "branch_names" not in row and isinstance(doc.get("branches"), list):
             row["branch_names"] = ", ".join(

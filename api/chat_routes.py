@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from api.doctor_routes import Doctor, DoctorStore, get_store
 from rag.gemini_client import generate_rag_answer
+from rag.gemini_doctor_answer import generate_doctor_search_answer
 from rag.gemini_nlu import gemini_classify_and_extract
 from rag.retriever import (
     SentenceTransformerEmbeddings,
@@ -481,6 +482,42 @@ def chat(
 
         # 4) Decide response ONLY after all filters
         count = len(candidates_sorted)
+
+        def maybe_llm_answer(
+            *,
+            fallback_answer: str,
+            doctors_for_llm: List[DoctorSummary],
+            filters_for_llm: Dict[str, Optional[str]],
+        ) -> str:
+            if os.getenv("ENABLE_GEMINI_DOCTOR_ANSWER", "").strip().lower() not in {"1", "true", "yes", "on"}:
+                return fallback_answer
+
+            try:
+                sanitized = [
+                    {
+                        "source_doctor_id": d.source_doctor_id,
+                        "name": d.name,
+                        "degree": d.degree,
+                        "gender": d.gender,
+                        "branch_names": d.branch_names,
+                        "department_names": d.department_names,
+                        "schedule_days": d.schedule_days,
+                        "on_leave": d.on_leave,
+                        "on_future_leave": d.on_future_leave,
+                        "absent_from": d.absent_from,
+                        "absent_to": d.absent_to,
+                    }
+                    for d in doctors_for_llm
+                ]
+                llm = generate_doctor_search_answer(
+                    question=message,
+                    doctors=sanitized,
+                    filters=filters_for_llm,
+                )
+                return llm.strip() if isinstance(llm, str) and llm.strip() else fallback_answer
+            except Exception as exc:
+                logger.warning("Gemini doctor_search answer failed; using deterministic fallback: %s", exc)
+                return fallback_answer
         if count == 0:
             if name_candidate and not fuzzy_matches:
                 answer = (
@@ -501,26 +538,39 @@ def chat(
 
         if count == 1:
             doc = candidates_sorted[0]
-            answer = "Here is the doctor that matches your request."
+            doctor_summary = to_summary(doc, include_schedule=True)
+            answer = maybe_llm_answer(
+                fallback_answer="Here is the doctor that matches your request.",
+                doctors_for_llm=[doctor_summary],
+                filters_for_llm=filters,
+            )
             return ChatResponse(
                 type="doctor_search",
                 answer=answer,
                 data=DoctorSearchData(
                     total_matches=1,
                     filters=filters,
-                    doctors=[to_summary(doc, include_schedule=True)],
+                    doctors=[doctor_summary],
                 ),
             )
 
         max_return = 10
-        doctors_out = [to_summary(d, include_schedule=False) for d in candidates_sorted[:max_return]]
+        doctors_out = [to_summary(d, include_schedule=True) for d in candidates_sorted[:max_return]]
 
         if 2 <= count <= 10:
-            answer = f"Found {count} doctor(s) matching your request."
+            answer = maybe_llm_answer(
+                fallback_answer=f"Found {count} doctor(s) matching your request.",
+                doctors_for_llm=doctors_out,
+                filters_for_llm=filters,
+            )
         else:
-            answer = (
-                f"Found {count} doctor(s). Showing {max_return}. "
-                "Please narrow your request by adding branch, department, day, or a more specific name."
+            answer = maybe_llm_answer(
+                fallback_answer=(
+                    f"Found {count} doctor(s). Showing {max_return}. "
+                    "Please narrow your request by adding branch, department, day, or a more specific name."
+                ),
+                doctors_for_llm=doctors_out,
+                filters_for_llm=filters,
             )
 
         return ChatResponse(
